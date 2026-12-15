@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ludoteca</title>
+<meta name="description" content="Collezione, prestiti, calendario e competenze della ludoteca dell'associazione">
+<meta name="theme-color" content="#b4532a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icona-192.png">
+<link rel="apple-touch-icon" href="icona-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ludoteca">
+<style>
+  html,body{margin:0;height:100%;background:#f7f4ef;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  @media (prefers-color-scheme: dark){ html,body{background:#1c1a18;color:#efe9e2} }
+  iframe{border:0;width:100%;height:100%;display:block}
+  #avviso{display:none;padding:24px;max-width:520px;margin:0 auto;line-height:1.5}
+</style>
+</head>
+<body>
+<div id="avviso">
+  <h1>Ludoteca</h1>
+  <p>Questa pagina non è ancora collegata all'app: in <code>index.html</code> va incollato il link dell'app web (quello che finisce con <code>/exec</code>).</p>
+</div>
+<iframe id="app" title="Ludoteca" allow="clipboard-write"></iframe>
+<script>
+  // ⬇️ Incolla qui il link dell'app web di Apps Script (Esegui il deployment › Gestisci deployment › URL dell'app web)
+  const URL_APP = 'https://script.google.com/macros/s/AKfycbxKeCr5lnt4Y_FX1_DDu69Trh9xId8yUJZnxVtE8YxBRRf2eaJzgoa3kfaWpd_-DqQG/exec';
+
+  const CHIAVE = 'ludoteca.token';
+  let token = '';
+  try { token = localStorage.getItem(CHIAVE) || ''; } catch (e) {}
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(URL_APP)) {
+    document.getElementById('avviso').style.display = 'block';
+    document.getElementById('app').style.display = 'none';
+  } else {
+    // il token viaggia nel # (non arriva ai server); l'app lo legge e lo usa per entrare senza chiedere di nuovo il codice
+    document.getElementById('app').src = URL_APP + '#' + new URLSearchParams({ t: token, o: location.origin }).toString();
+  }
+  // l'app avvisa quando si entra o si esce: la pagina ricorda il token anche dove il browser limita i dati degli iframe (iPhone)
+  addEventListener('message', function (e) {
+    let host = '';
+    try { host = new URL(e.origin).hostname; } catch (_) { return; }
+    if (!/(\.googleusercontent\.com|\.google\.com)$/.test(host)) return;
+    const d = e.data || {};
+    if (d.tipo !== 'ludoteca-token') return;
+    try { d.token ? localStorage.setItem(CHIAVE, d.token) : localStorage.removeItem(CHIAVE); } catch (_) {}
+  });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+</script>
+</body>
+</html>

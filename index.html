@@ -16,6 +16,8 @@
   html,body{margin:0;height:100%;background:#f7f4ef;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
   @media (prefers-color-scheme: dark){ html,body{background:#1c1a18;color:#efe9e2} }
   iframe{border:0;width:100%;height:100%;display:block}
+  #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2b2622;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+  #toast.on{opacity:.92}
   #avviso{display:none;padding:24px;max-width:520px;margin:0 auto;line-height:1.5}
 </style>
 </head>
@@ -24,6 +26,7 @@
   <h1>Ludoteca</h1>
   <p>Questa pagina non è ancora collegata all'app: in <code>index.html</code> va incollato il link dell'app web (quello che finisce con <code>/exec</code>).</p>
 </div>
+<div id="toast">Scorri di nuovo indietro per uscire</div>
 <iframe id="app" title="Ludoteca" allow="clipboard-write"></iframe>
 <script>
   // ⬇️ Incolla qui il link dell'app web di Apps Script (Esegui il deployment › Gestisci deployment › URL dell'app web)
@@ -45,9 +48,36 @@
     try { host = new URL(e.origin).hostname; } catch (_) { return; }
     if (!/(\.googleusercontent\.com|\.google\.com)$/.test(host)) return;
     const d = e.data || {};
+    if (d.tipo === 'ludoteca-indietro-esito') return esitoIndietro(d);
     if (d.tipo !== 'ludoteca-token') return;
     try { d.token ? localStorage.setItem(CHIAVE, d.token) : localStorage.removeItem(CHIAVE); } catch (_) {}
   });
+
+  // Gesto «Indietro» di Android: invece di chiudere l'app, chiude la finestra aperta o torna alla schermata precedente.
+  // Quando non c'è più niente da chiudere, il primo gesto avvisa e il secondo esce.
+  let attesa = null, nIndietro = 0, timerUscita = null;
+  function arma() { history.pushState({ ludoteca: 1 }, ''); }
+  function mandaATutti(w, msg, prof) {
+    try { w.postMessage(msg, '*'); } catch (_) {}
+    if (prof > 4) return;
+    try { for (let i = 0; i < w.frames.length; i++) mandaATutti(w.frames[i], msg, prof + 1); } catch (_) {}
+  }
+  function esitoIndietro(d) {
+    if (!attesa || d.id !== attesa.id) return;
+    clearTimeout(attesa.timer); attesa = null;
+    if (d.gestito) return arma();
+    const t = document.getElementById('toast'); t.classList.add('on');
+    clearTimeout(timerUscita);
+    timerUscita = setTimeout(function () { t.classList.remove('on'); arma(); }, 2000); // dopo 2 secondi il gesto torna a non uscire
+  }
+  addEventListener('popstate', function () {
+    if (document.getElementById('app').style.display === 'none') return;
+    const id = ++nIndietro;
+    attesa = { id: id, timer: setTimeout(function () { esitoIndietro({ id: id, gestito: false }); }, 600) };
+    mandaATutti(document.getElementById('app').contentWindow, { tipo: 'ludoteca-indietro', id: id }, 0);
+  });
+  document.getElementById('app').addEventListener('load', function () { if (!history.state || !history.state.ludoteca) arma(); }, { once: true });
+
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 </script>
 </body>
